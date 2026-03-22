@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Saturday Attendance 2026</title>
+
+<style>
+body { font-family: Arial; background:#f5f5f5; text-align:center; }
+h1 { background:#FF9800; color:white; padding:10px; }
+
+.container { overflow-x:auto; }
+
+table {
+  border-collapse: collapse;
+  background:white;
+  margin:auto;
+  min-width:1300px;
+}
+
+th, td {
+  border:1px solid #ccc;
+  padding:6px;
+  text-align:center;
+  white-space:nowrap;
+}
+
+th {
+  background:#333;
+  color:white;
+  position:sticky;
+  top:0;
+  z-index:2;
+}
+
+/* Sticky columns FIX */
+.name-col {
+  position:sticky;
+  left:0;
+  background:#db5151;
+  color:white;
+  font-weight:bold;
+  z-index:1;
+}
+
+.mobile-col {
+  position:sticky;
+  left:90px; /* 👈 important fix */
+  background:#ffb3b3;
+  font-weight:bold;
+  z-index:1;
+}
+
+.present { background:#4CAF50; color:white; }
+.absent { background:#f44336; color:white; }
+
+button { padding:6px 10px; margin:5px; cursor:pointer; }
+.delete-btn { background:#000; color:#fff; border:none; }
+
+</style>
+</head>
+
+<body>
+
+<h1>Saturday Attendance Tracker 2026</h1>
+
+<input type="text" id="name" placeholder="Enter Student Name">
+<input type="number" id="mobile" placeholder="Enter Mobile Number">
+<button onclick="addStudent()">Add</button>
+<button onclick="removeStudentByName()">Remove</button>
+
+<div class="container">
+<table id="table">
+<tr id="headerRow">
+<th class="name-col">Name</th>
+<th class="mobile-col">Mobile</th>
+</tr>
+</table>
+</div>
+
+<script>
+function getAllSaturdays(year) {
+  let saturdays = [];
+  let date = new Date(year, 0, 1);
+
+  while (date.getFullYear() === year) {
+    if (date.getDay() === 6) {
+      saturdays.push(new Date(date));
+    }
+    date.setDate(date.getDate() + 1);
+  }
+  return saturdays;
+}
+
+const saturdays = getAllSaturdays(2026);
+
+function formatDate(d) {
+  return d.toLocaleDateString('en-GB');
+}
+
+// LOAD DATA + FIX OLD DATA
+let students = JSON.parse(localStorage.getItem("students")) || [];
+
+// 🛠 FIX: old students me mobile nahi hai
+students = students.map(s => ({
+  name: s.name,
+  mobile: s.mobile || "",
+  attendance: s.attendance
+}));
+
+function saveData() {
+  localStorage.setItem("students", JSON.stringify(students));
+}
+
+function renderTable() {
+  const table = document.getElementById("table");
+
+  table.innerHTML =
+    "<tr id='headerRow'><th class='name-col'>Name</th><th class='mobile-col'>Mobile</th></tr>";
+
+  const header = document.getElementById("headerRow");
+
+  saturdays.forEach((date, i) => {
+    const th = document.createElement("th");
+    th.innerHTML = `W${i+1}<br>${formatDate(date)}`;
+    header.appendChild(th);
+  });
+
+  const total = document.createElement("th");
+  total.innerText = "Total";
+  header.appendChild(total);
+
+  const action = document.createElement("th");
+  action.innerText = "Action";
+  header.appendChild(action);
+
+  students.forEach((student, rowIndex) => {
+    const row = table.insertRow();
+
+    const nameCell = row.insertCell();
+    nameCell.innerText = student.name;
+    nameCell.className = "name-col";
+
+    const mobileCell = row.insertCell();
+    mobileCell.innerText = student.mobile || "-"; // ✅ fix undefined
+    mobileCell.className = "mobile-col";
+
+    student.attendance.forEach((status, colIndex) => {
+      const c = row.insertCell();
+      c.innerText = status;
+      c.className = status === "P" ? "present" : "absent";
+
+      c.onclick = () => {
+        student.attendance[colIndex] = status === "P" ? "A" : "P";
+        saveData();
+        renderTable();
+      };
+    });
+
+    const totalCell = row.insertCell();
+    totalCell.innerText = student.attendance.filter(s => s === "P").length;
+
+    const actionCell = row.insertCell();
+    const btn = document.createElement("button");
+    btn.innerText = "Remove";
+    btn.className = "delete-btn";
+    btn.onclick = () => {
+      students.splice(rowIndex, 1);
+      saveData();
+      renderTable();
+    };
+    actionCell.appendChild(btn);
+  });
+}
+
+function addStudent() {
+  const name = document.getElementById("name").value;
+  const mobile = document.getElementById("mobile").value;
+
+  if (!name || !mobile) return alert("Enter name and mobile");
+
+  students.push({
+    name: name,
+    mobile: mobile,
+    attendance: Array(saturdays.length).fill("A")
+  });
+
+  saveData();
+  renderTable();
+
+  document.getElementById("name").value = "";
+  document.getElementById("mobile").value = "";
+}
+
+function removeStudentByName() {
+  const name = document.getElementById("name").value.toLowerCase();
+
+  const index = students.findIndex(
+    s => s.name.toLowerCase() === name
+  );
+
+  if (index !== -1) {
+    students.splice(index, 1);
+    saveData();
+    renderTable();
+  } else {
+    alert("Student not found");
+  }
+}
+
+renderTable();
+</script>
+
+</body>
+</html>
